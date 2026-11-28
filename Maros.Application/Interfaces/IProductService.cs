@@ -19,5 +19,8 @@ public interface IProductService
     Task<List<ProductPublicListDto>> GetFeaturedCatalogAsync();
     Task<List<ProductFeaturedSelectionDto>> GetFeaturedCatalogSelectionAsync();
     Task<List<ProductFeaturedSelectionDto>> SetFeaturedCatalogAsync(List<Guid> productIds);
+    Task<List<ProductFeaturedHomeSelectionDto>> GetFeaturedHomeSelectionAsync();
+    Task<List<ProductFeaturedHomeSelectionDto>> SetFeaturedHomeAsync(List<Guid> productIds);
+    Task<ProductResponseDto> ToggleFeaturedHomeAsync(Guid id, bool featuredHome, int? order = null);
     Task<CustomizableProductsPageDto> GetCustomizableAsync(int page, int pageSize);
 }

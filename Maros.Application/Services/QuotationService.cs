@@ -71,12 +71,40 @@ public class QuotationService : IQuotationService
             await _customerRepository.AddAsync(customer);
         }
 
+        var itemNotes = new List<string>();
+        for (int i = 0; i < request.Items.Count; i++)
+        {
+            var it = request.Items[i];
+            var parts = new List<string>();
+            if (!string.IsNullOrWhiteSpace(it.StyleName))
+            {
+                parts.Add($"Estilo: {it.StyleName.Trim()}");
+            }
+            if (it.UnitPrice.HasValue && it.UnitPrice.Value > 0)
+            {
+                parts.Add($"Precio unitario: ${it.UnitPrice.Value:N0} COP");
+            }
+            if (parts.Count > 0)
+            {
+                itemNotes.Add($"[Ítem {i + 1}] {string.Join(" · ", parts)}");
+            }
+        }
+
+        var combinedNotes = request.Notes?.Trim() ?? string.Empty;
+        if (itemNotes.Count > 0)
+        {
+            var breakdown = string.Join("\n", itemNotes);
+            combinedNotes = string.IsNullOrWhiteSpace(combinedNotes)
+                ? breakdown
+                : $"{combinedNotes}\n\nDetalle de estilos:\n{breakdown}";
+        }
+
         var quotation = new Quotation
         {
             CustomerId = customer.Id,
             Customer = customer,
             Status = QuotationStatus.Nueva,
-            Notes = request.Notes,
+            Notes = combinedNotes,
         };
 
         foreach (var itemInput in request.Items)

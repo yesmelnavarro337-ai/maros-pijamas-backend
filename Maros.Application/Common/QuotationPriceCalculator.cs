@@ -122,9 +122,9 @@ public static class QuotationPriceCalculator
         return 0m;
     }
 
-    public static decimal ResolveBasePrice(QuotationItem item, bool isInfantil)
+    public static decimal ResolveBasePrice(QuotationItem item, bool isInfantil, string? styleNameOverride = null)
     {
-        var styleName = Normalize(item.Product?.ProductStyles.FirstOrDefault()?.Style?.Name);
+        var styleName = Normalize(styleNameOverride ?? item.Product?.ProductStyles.FirstOrDefault()?.Style?.Name);
         var productName = Normalize(item.Product?.Name);
         var categoryName = Normalize(item.Product?.ProductCategories.FirstOrDefault()?.Category?.Name);
         var combined = $"{styleName} {productName} {categoryName}";
@@ -132,8 +132,8 @@ public static class QuotationPriceCalculator
         if (isInfantil)
         {
             if (combined.Contains("larga")) return 90000m;
-            if (combined.Contains("short")) return 65000m;
-            if (combined.Contains("pantalon")) return 75000m;
+            if (combined.Contains("short")) return combined.Contains("camiseta") ? 55000m : 65000m;
+            if (combined.Contains("pantalon")) return combined.Contains("camiseta") ? 65000m : 75000m;
             if (item.Product != null && item.Product.BasePrice > 0) return item.Product.BasePrice;
             return 65000m;
         }
@@ -143,7 +143,7 @@ public static class QuotationPriceCalculator
         if (combined.Contains("camiseta"))
         {
             if (combined.Contains("short")) return 70000m;
-            if (combined.Contains("pantalon")) return 85000m;
+            if (combined.Contains("pantalon")) return 75000m;
         }
 
         if (combined.Contains("bata")) return 85000m;
@@ -164,10 +164,13 @@ public static class QuotationPriceCalculator
         return isHombre ? 120000m : 115000m;
     }
 
-    public static QuotationItemPriceCalculation CalculateItemPrice(QuotationItem item, DateTime? currentDate = null)
+    public static QuotationItemPriceCalculation CalculateItemPrice(QuotationItem item, DateTime? currentDate)
+        => CalculateItemPrice(item, null, currentDate);
+
+    public static QuotationItemPriceCalculation CalculateItemPrice(QuotationItem item, string? styleNameOverride = null, DateTime? currentDate = null)
     {
         var isInfantil = IsInfantilItem(item);
-        var basePrice = ResolveBasePrice(item, isInfantil);
+        var basePrice = ResolveBasePrice(item, isInfantil, styleNameOverride);
 
         var hasPromo = IsPromoActive(currentDate);
         var discountAmount = hasPromo ? Math.Round(basePrice * PromoDiscountPercent, 0) : 0m;

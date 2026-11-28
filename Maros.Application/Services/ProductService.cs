@@ -286,7 +286,8 @@ public class ProductService : IProductService
                 p.Images.OrderBy(i => i.Order).Select(i => i.Url).FirstOrDefault(),
                 p.Images.OrderBy(i => i.Order).Select(i => i.Url).ToList(),
                 GetCategoryName(categories),
-                GetPrimaryStyleName(p)
+                GetPrimaryStyleName(p),
+                p.Variants.Select(v => v.Size).Distinct().ToList()
             );
         }).ToList();
     }
@@ -327,7 +328,7 @@ public class ProductService : IProductService
         if (ids.Count != productIds.Count)
             throw new AppException("Los productos del catálogo destacado no pueden repetirse.", 400);
 
-        var current = await _productRepository.GetFeaturedCatalogAsync();
+        var current = await _productRepository.GetFeaturedCatalogAsync(asNoTracking: false);
         foreach (var product in current)
         {
             product.IsFeaturedCatalog = false;
@@ -336,7 +337,7 @@ public class ProductService : IProductService
 
         if (ids.Count > 0)
         {
-            var selected = await _productRepository.GetByIdsAsync(ids);
+            var selected = await _productRepository.GetByIdsAsync(ids, asNoTracking: false);
             var found = selected.Select(s => s.Id).ToHashSet();
             var missing = ids.Where(id => !found.Contains(id)).ToList();
             if (missing.Count > 0)
@@ -358,6 +359,108 @@ public class ProductService : IProductService
         InvalidateProductCache();
 
         return await GetFeaturedCatalogSelectionAsync();
+    }
+
+    public async Task<List<ProductFeaturedHomeSelectionDto>> GetFeaturedHomeSelectionAsync()
+    {
+        var products = await _productRepository.GetFeaturedHomeEntitiesAsync(asNoTracking: true);
+        return products
+            .Where(p => !p.IsDeleted && p.Status == ProductStatus.Activo)
+            .OrderBy(p => p.FeaturedHomeOrder ?? int.MaxValue)
+            .Select(p => new ProductFeaturedHomeSelectionDto(
+                p.Id,
+                p.Name,
+                p.Slug,
+                p.BasePrice,
+                p.Images.OrderBy(i => i.Order).Select(i => i.Url).FirstOrDefault(),
+                p.FeaturedHomeOrder))
+            .ToList();
+    }
+
+    public async Task<List<ProductFeaturedHomeSelectionDto>> SetFeaturedHomeAsync(List<Guid> productIds)
+    {
+        if (productIds == null)
+            throw new AppException("Debes enviar la lista de productos destacados del Home.", 400);
+
+        var ids = productIds.Distinct().ToList();
+        if (ids.Count > 8)
+            throw new AppException("La vitrina del Home admite máximo 8 productos.", 400);
+        if (ids.Count != productIds.Count)
+            throw new AppException("Los productos destacados del Home no pueden repetirse.", 400);
+
+        var current = await _productRepository.GetFeaturedHomeEntitiesAsync(asNoTracking: false);
+        foreach (var product in current)
+        {
+            product.FeaturedHome = false;
+            product.FeaturedHomeOrder = null;
+        }
+
+        if (ids.Count > 0)
+        {
+            var selected = await _productRepository.GetByIdsAsync(ids, asNoTracking: false);
+            var found = selected.Select(s => s.Id).ToHashSet();
+            var missing = ids.Where(id => !found.Contains(id)).ToList();
+            if (missing.Count > 0)
+                throw new AppException("Uno o más productos seleccionados no existen.", 400);
+
+            var inactive = selected.Where(p => p.Status != ProductStatus.Activo).Select(p => p.Name).ToList();
+            if (inactive.Count > 0)
+                throw new AppException($"Los siguientes productos no están activos: {string.Join(", ", inactive)}.", 400);
+
+            for (var i = 0; i < ids.Count; i++)
+            {
+                var product = selected.First(p => p.Id == ids[i]);
+                product.FeaturedHome = true;
+                product.FeaturedHomeOrder = i + 1;
+            }
+        }
+
+        await _productRepository.SaveChangesAsync();
+        InvalidateProductCache();
+
+        return await GetFeaturedHomeSelectionAsync();
+    }
+
+    public async Task<ProductResponseDto> ToggleFeaturedHomeAsync(Guid id, bool featuredHome, int? order = null)
+    {
+        var product = await _productRepository.GetByIdAsync(id)
+            ?? throw new AppException("Producto no encontrado.", 404);
+
+        if (featuredHome)
+        {
+            if (product.Status != ProductStatus.Activo)
+                throw new AppException("Solo los productos activos pueden destacarse en el Home.", 400);
+
+            var current = await _productRepository.GetFeaturedHomeEntitiesAsync(asNoTracking: false);
+            var others = current.Where(p => p.Id != id).ToList();
+            if (others.Count >= 8)
+                throw new AppException("La vitrina del Home admite máximo 8 productos.", 400);
+
+            product.FeaturedHome = true;
+            product.FeaturedHomeOrder = order ?? (others.Count + 1);
+        }
+        else
+        {
+            product.FeaturedHome = false;
+            product.FeaturedHomeOrder = null;
+
+            var remaining = await _productRepository.GetFeaturedHomeEntitiesAsync(asNoTracking: false);
+            var activeRemaining = remaining
+                .Where(p => p.Id != id)
+                .OrderBy(p => p.FeaturedHomeOrder ?? int.MaxValue)
+                .ToList();
+
+            for (var i = 0; i < activeRemaining.Count; i++)
+            {
+                activeRemaining[i].FeaturedHomeOrder = i + 1;
+            }
+        }
+
+        await _productRepository.SaveChangesAsync();
+        InvalidateProductCache();
+
+        var seasons = await _seasonRepository.GetAllAsync();
+        return ToDto(product, seasons);
     }
 
     public async Task<CustomizableProductsPageDto> GetCustomizableAsync(int page, int pageSize)
@@ -920,22 +1023,7 @@ public class ProductService : IProductService
             .Select(i => new ProductImageDto(i.Id, i.Url, i.Order, i.ColorHex, i.ColorName))
             .ToList();
 
-        var linkedStyles = p.ProductStyles
-            .Where(ps => ps.Style is not null && ps.Style.IsActive)
-            .OrderBy(ps => ps.Style.DisplayOrder)
-            .Select(ps => ps.Style.Name)
-            .Distinct()
-            .ToList();
-
-        // Fallback para productos migrados que solo tienen el estilo en las variantes.
-        var styles = linkedStyles.Count > 0
-            ? linkedStyles
-            : p.Variants
-                .Select(v => v.StyleName)
-                .Where(s => !string.IsNullOrWhiteSpace(s))
-                .Select(s => s!)
-                .Distinct()
-                .ToList();
+        var styles = GetEffectiveProductStyles(p);
 
         var materials = p.Variants
             .Select(v => v.MaterialName)
@@ -1034,7 +1122,8 @@ public class ProductService : IProductService
             imageDetails,
             p.CustomizationModelId,
             p.CustomizationModel?.AssignedOptions.Select(a => a.OptionId).Distinct().ToList()
-                ?? new List<Guid>()
+                ?? new List<Guid>(),
+            GetEffectiveProductStyles(p)
         );
     }
 
@@ -1060,19 +1149,59 @@ public class ProductService : IProductService
             : string.Join(", ", categories.Select(c => c.Name));
 
     /// <summary>
-    /// Estilo fijo predominante del producto. Prioriza la línea de Adultos sobre la Infantil
-    /// en el catálogo canónico de estilos (ProductStyles) y usa StyleName de las variantes como respaldo.
+    /// Resuelve los estilos legítimos del producto garantizando que provengan
+    /// de los estilos asignados en ProductStyles y/o presentes en las variantes reales,
+    /// evitando la exposición de estilos no asignados o inyectados por migraciones masivas.
     /// </summary>
-    private static string? GetPrimaryStyleName(Product product) =>
-        product.ProductStyles
+    private static List<string> GetEffectiveProductStyles(Product p)
+    {
+        var linkedStyles = p.ProductStyles
             .Where(ps => ps.Style is not null && ps.Style.IsActive)
-            .OrderBy(ps => ps.Style.Line == StyleLine.Adulto ? 0 : 1)
-            .ThenBy(ps => ps.Style.DisplayOrder)
+            .OrderBy(ps => ps.Style.DisplayOrder)
             .Select(ps => ps.Style.Name)
-            .FirstOrDefault()
-        ?? product.Variants
+            .Distinct()
+            .ToList();
+
+        var variantStyleNames = p.Variants
+            .Select(v => v.StyleName)
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s!)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (linkedStyles.Count > 0)
+        {
+            if (variantStyleNames.Count > 0)
+            {
+                var matching = linkedStyles.Where(s => variantStyleNames.Contains(s)).ToList();
+                return matching.Count > 0 ? matching : linkedStyles;
+            }
+
+            return linkedStyles;
+        }
+
+        return variantStyleNames.ToList();
+    }
+
+    /// <summary>
+    /// Estilo fijo predominante del producto. Prioriza la línea de Adultos sobre la Infantil
+    /// en los estilos legítimos del producto y usa StyleName de las variantes como respaldo.
+    /// </summary>
+    private static string? GetPrimaryStyleName(Product product)
+    {
+        var effectiveStyles = GetEffectiveProductStyles(product);
+
+        if (effectiveStyles.Count > 0)
+        {
+            return effectiveStyles
+                .OrderBy(s => s.Contains("Infantil", StringComparison.OrdinalIgnoreCase) || s.Contains("Niño", StringComparison.OrdinalIgnoreCase) || s.Contains("Bebé", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+                .FirstOrDefault();
+        }
+
+        return product.Variants
             .Where(v => !string.IsNullOrWhiteSpace(v.StyleName))
-            .OrderBy(v => v.StyleName!.Contains("Infantil") || v.StyleName.Contains("Niño") || v.StyleName.Contains("Bebé") ? 1 : 0)
+            .OrderBy(v => v.StyleName!.Contains("Infantil", StringComparison.OrdinalIgnoreCase) || v.StyleName.Contains("Niño", StringComparison.OrdinalIgnoreCase) || v.StyleName.Contains("Bebé", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
             .Select(v => v.StyleName)
             .FirstOrDefault();
+    }
 }

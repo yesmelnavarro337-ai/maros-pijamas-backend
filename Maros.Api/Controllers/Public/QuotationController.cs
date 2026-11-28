@@ -28,7 +28,7 @@ public class QuotationController : ControllerBase
         // servicio que ya existe (Fase 11) — el cliente anónimo recibe todo
         // en una sola respuesta, sin necesitar autenticación para consultarlo
         // después en el endpoint administrativo.
-        var whatsapp = await _whatsAppService.BuildMessageForQuotationAsync(created.Id);
+        var whatsapp = await _whatsAppService.BuildMessageForQuotationAsync(created.Id, request);
 
         return Ok(new
         {

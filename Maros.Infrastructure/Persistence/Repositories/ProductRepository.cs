@@ -184,25 +184,34 @@ public class ProductRepository : IProductRepository
             .Include(p => p.ProductCategories)
                 .ThenInclude(pc => pc.Category)
             .Include(p => p.Images)
+            .Include(p => p.Variants)
             .Include(p => p.ProductStyles)
                 .ThenInclude(ps => ps.Style)
             .Where(p => p.Status == ProductStatus.Activo && p.FeaturedHome)
-            .OrderByDescending(p => p.CreatedAt)
+            .OrderBy(p => p.FeaturedHomeOrder ?? int.MaxValue)
+            .ThenByDescending(p => p.CreatedAt)
             .Take(8)
             .ToListAsync();
 
-    public Task<List<Product>> GetFeaturedCatalogAsync() =>
-        QueryWithIncludes(asNoTracking: true)
+    public Task<List<Product>> GetFeaturedHomeEntitiesAsync(bool asNoTracking = false) =>
+        QueryWithIncludes(asNoTracking: asNoTracking)
+            .Where(p => p.FeaturedHome)
+            .OrderBy(p => p.FeaturedHomeOrder ?? int.MaxValue)
+            .ThenByDescending(p => p.CreatedAt)
+            .ToListAsync();
+
+    public Task<List<Product>> GetFeaturedCatalogAsync(bool asNoTracking = false) =>
+        QueryWithIncludes(asNoTracking: asNoTracking)
             .Where(p => p.IsFeaturedCatalog)
             .OrderBy(p => p.CatalogOrder)
             .ThenByDescending(p => p.CreatedAt)
             .ToListAsync();
 
-    public Task<List<Product>> GetByIdsAsync(IEnumerable<Guid> ids)
+    public Task<List<Product>> GetByIdsAsync(IEnumerable<Guid> ids, bool asNoTracking = false)
     {
         var idList = ids.Distinct().ToList();
         if (idList.Count == 0) return Task.FromResult(new List<Product>());
-        return QueryWithIncludes(asNoTracking: true)
+        return QueryWithIncludes(asNoTracking: asNoTracking)
             .Where(p => idList.Contains(p.Id) && !p.IsDeleted)
             .ToListAsync();
     }

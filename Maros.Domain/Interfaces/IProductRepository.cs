@@ -10,8 +10,9 @@ public interface IProductRepository
     Task<Product?> GetBySlugAsync(string slug);
     Task<List<Product>> GetPublicAsync(Guid? categoryId, Guid? collectionId, string? search, List<string>? categorySlugs = null, List<string>? sizes = null, List<string>? colors = null);
     Task<List<Product>> GetFeaturedHomeAsync();
-    Task<List<Product>> GetFeaturedCatalogAsync();
-    Task<List<Product>> GetByIdsAsync(IEnumerable<Guid> ids);
+    Task<List<Product>> GetFeaturedHomeEntitiesAsync(bool asNoTracking = false);
+    Task<List<Product>> GetFeaturedCatalogAsync(bool asNoTracking = false);
+    Task<List<Product>> GetByIdsAsync(IEnumerable<Guid> ids, bool asNoTracking = false);
     Task<List<Product>> GetCustomizableAsync(int pageNumber, int pageSize);
     Task<int> CountCustomizableAsync();
     Task<bool> SlugExistsAsync(string slug, Guid? excludeId = null);

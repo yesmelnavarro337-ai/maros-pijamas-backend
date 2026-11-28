@@ -19,6 +19,14 @@ public class QuotationRepository : IQuotationRepository
                 .ThenInclude(i => i.Product!)
                     .ThenInclude(p => p.Images)
             .Include(q => q.Items)
+                .ThenInclude(i => i.Product!)
+                    .ThenInclude(p => p.ProductStyles)
+                        .ThenInclude(ps => ps.Style)
+            .Include(q => q.Items)
+                .ThenInclude(i => i.Product!)
+                    .ThenInclude(p => p.ProductCategories)
+                        .ThenInclude(pc => pc.Category)
+            .Include(q => q.Items)
                 .ThenInclude(i => i.SelectedOptions)
                     .ThenInclude(o => o.CustomizationOption);
 

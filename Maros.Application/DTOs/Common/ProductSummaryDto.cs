@@ -10,5 +10,6 @@ public record ProductSummaryDto(
     // Nombre de categoría y estilo fijo: permiten al frontend aplicar la tarifa
     // exacta por estilo/género en las tarjetas sin abrir el detalle.
     string? CategoryName = null,
-    string? StyleName = null
+    string? StyleName = null,
+    List<string>? Sizes = null
 );

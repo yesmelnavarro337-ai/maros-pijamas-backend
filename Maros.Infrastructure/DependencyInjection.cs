@@ -18,7 +18,10 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection");
 
         services.AddDbContext<MarosDbContext>(options =>
-            options.UseNpgsql(ApplyConnectionPoolLimits(connectionString)));
+        {
+            options.UseNpgsql(ApplyConnectionPoolLimits(connectionString));
+            options.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning));
+        });
 
         // ─── FUTURA IMPLEMENTACIÓN: IA Gemini ─────────────────────────────────
         // Cliente HTTP y servicio de Gemini para el asistente de personalización.

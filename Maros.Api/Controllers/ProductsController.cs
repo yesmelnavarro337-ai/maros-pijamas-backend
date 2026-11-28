@@ -53,6 +53,29 @@ public class ProductsController : ControllerBase
         return Ok(selection);
     }
 
+    [HttpGet("featured-home")]
+    public async Task<IActionResult> GetFeaturedHome()
+    {
+        var selection = await _productService.GetFeaturedHomeSelectionAsync();
+        return Ok(selection);
+    }
+
+    [HttpPut("featured-home")]
+    [Authorize(Policy = "RequireEditorOrAdmin")]
+    public async Task<IActionResult> SetFeaturedHome([FromBody] SetFeaturedHomeRequest request)
+    {
+        var selection = await _productService.SetFeaturedHomeAsync(request.ProductIds);
+        return Ok(selection);
+    }
+
+    [HttpPatch("{id:guid}/featured-home")]
+    [Authorize(Policy = "RequireEditorOrAdmin")]
+    public async Task<IActionResult> ToggleFeaturedHome(Guid id, [FromBody] ToggleFeaturedHomeRequest request)
+    {
+        var updated = await _productService.ToggleFeaturedHomeAsync(id, request.FeaturedHome, request.Order);
+        return Ok(updated);
+    }
+
     [HttpPost]
     [Authorize(Policy = "RequireEditorOrAdmin")]
     public async Task<IActionResult> Create([FromBody] ProductCreateDto request)

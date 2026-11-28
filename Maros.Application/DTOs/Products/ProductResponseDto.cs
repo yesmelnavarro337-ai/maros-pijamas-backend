@@ -32,5 +32,6 @@ public record ProductResponseDto(
     string? ImageUrl = null,
     List<ProductImageDto>? ImageDetails = null,
     Guid? CustomizationModelId = null,
-    List<Guid>? CustomizationOptionIds = null
+    List<Guid>? CustomizationOptionIds = null,
+    List<string>? Styles = null
 );

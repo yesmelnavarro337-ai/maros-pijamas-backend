@@ -7,5 +7,8 @@ public record QuotationItemInputDto(
     [MaxLength(20)] string Size,
     [Range(1, int.MaxValue)] int Quantity,
     List<Guid> CustomizationOptionIds,
-    string? EmbroideryText
+    string? EmbroideryText,
+    string? StyleName = null,
+    decimal? UnitPrice = null,
+    decimal? TotalPrice = null
 );

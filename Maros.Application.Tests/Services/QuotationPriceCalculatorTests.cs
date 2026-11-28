@@ -187,4 +187,62 @@ public class QuotationPriceCalculatorTests
         Assert.Contains("VALOR ESTIMADO TOTAL:", result.Message);
         Assert.Contains("https://wa.me/573013169974", result.Link);
     }
+
+    [Fact]
+    public void PantalonCamiseta_HombreMujer_BasePriceIs75000_AndDiscountIs71250()
+    {
+        var category = new Category { Name = "Pijamas Dama" };
+        var style = new Style { Name = "Pantalón - Camiseta (Hombre / Mujer)" };
+        var product = new Product
+        {
+            Name = "Pijama Pantalón y Camiseta Mujer",
+            BasePrice = 75000m,
+            ProductCategories = new List<ProductCategory> { new() { Category = category } },
+            ProductStyles = new List<ProductStyle> { new() { Style = style } }
+        };
+
+        var item = new QuotationItem
+        {
+            Product = product,
+            Size = "M",
+            Quantity = 1
+        };
+
+        var calc = QuotationPriceCalculator.CalculateItemPrice(item, style.Name, PromoDate);
+
+        Assert.False(calc.IsInfantil);
+        Assert.Equal(75000m, calc.BasePrice);
+        Assert.Equal(3750m, calc.DiscountAmount); // 5% de 75.000
+        Assert.Equal(71250m, calc.UnitPrice); // 75.000 - 3.750 = 71.250
+        Assert.Equal(71250m, calc.LineTotal);
+    }
+
+    [Fact]
+    public void PantalonCamiseta_Infantil_BasePriceIs65000_AndDiscountIs61750()
+    {
+        var category = new Category { Name = "Infantil" };
+        var style = new Style { Name = "Pantalón - Camiseta (Infantil)" };
+        var product = new Product
+        {
+            Name = "Pijama Pantalón y Camiseta Infantil",
+            BasePrice = 65000m,
+            ProductCategories = new List<ProductCategory> { new() { Category = category } },
+            ProductStyles = new List<ProductStyle> { new() { Style = style } }
+        };
+
+        var item = new QuotationItem
+        {
+            Product = product,
+            Size = "6",
+            Quantity = 1
+        };
+
+        var calc = QuotationPriceCalculator.CalculateItemPrice(item, style.Name, PromoDate);
+
+        Assert.True(calc.IsInfantil);
+        Assert.Equal(65000m, calc.BasePrice);
+        Assert.Equal(3250m, calc.DiscountAmount); // 5% de 65.000
+        Assert.Equal(61750m, calc.UnitPrice); // 65.000 - 3.250 = 61.750
+        Assert.Equal(61750m, calc.LineTotal);
+    }
 }
