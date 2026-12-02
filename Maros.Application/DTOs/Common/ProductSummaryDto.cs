@@ -11,5 +11,6 @@ public record ProductSummaryDto(
     // exacta por estilo/género en las tarjetas sin abrir el detalle.
     string? CategoryName = null,
     string? StyleName = null,
-    List<string>? Sizes = null
+    List<string>? Sizes = null,
+    decimal? PrimaryStylePrice = null
 );

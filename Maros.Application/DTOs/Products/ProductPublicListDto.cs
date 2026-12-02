@@ -17,5 +17,6 @@ public record ProductPublicListDto(
     List<ProductPublicColorDto> Colors,
     // Estilo fijo predominante: las tarjetas del catálogo necesitan la tarifa
     // exacta por estilo (Hombre/Mujer) en lugar de la de la categoría.
-    string? StyleName = null
+    string? StyleName = null,
+    decimal? PrimaryStylePrice = null
 );

@@ -169,7 +169,7 @@ public class ProductService : IProductService
         ApplyVariants(product, request.Variants);
         ApplyProductCategories(product, request.CategoryIds, request.CategoryPrices);
         ApplyCollections(product, request.CollectionIds);
-        await ApplyStylesAsync(product, request.StyleIds);
+        await ApplyStylesAsync(product, request.StyleIds, request.StylePrices);
 
         await _productRepository.AddAsync(product);
         await _productRepository.SaveChangesAsync();
@@ -215,7 +215,7 @@ public class ProductService : IProductService
         SyncVariants(product, request.Variants, _productRepository, now);
 
         // Sync Styles from DTO to product styles collection
-        await SyncStylesAsync(product, request.StyleIds);
+        await SyncStylesAsync(product, request.StyleIds, request.StylePrices);
 
         SyncProductCategories(product, request.CategoryIds, request.CategoryPrices, _productRepository);
         SyncProductCollections(product, request.CollectionIds, _productRepository);
@@ -281,13 +281,15 @@ public class ProductService : IProductService
         return products.Select(p =>
         {
             var categories = GetCategorySummaries(p);
+            var primaryStyle = GetPrimaryStyleName(p);
             return new DTOs.Common.ProductSummaryDto(
                 p.Id, p.Name, p.Slug, p.BasePrice,
                 p.Images.OrderBy(i => i.Order).Select(i => i.Url).FirstOrDefault(),
                 p.Images.OrderBy(i => i.Order).Select(i => i.Url).ToList(),
                 GetCategoryName(categories),
-                GetPrimaryStyleName(p),
-                p.Variants.Select(v => v.Size).Distinct().ToList()
+                primaryStyle,
+                p.Variants.Select(v => v.Size).Distinct().ToList(),
+                GetPrimaryStylePrice(p, primaryStyle)
             );
         }).ToList();
     }
@@ -946,32 +948,51 @@ public class ProductService : IProductService
         return styles;
     }
 
-    private static void ApplyStyles(Product product, IEnumerable<Style> styles)
+    private static Dictionary<Guid, decimal?> BuildStylePriceMap(List<StylePriceInputDto>? stylePrices) =>
+        (stylePrices ?? new List<StylePriceInputDto>())
+            .Where(sp => sp.StyleId != Guid.Empty)
+            .GroupBy(sp => sp.StyleId)
+            .ToDictionary(g => g.Key, g => g.First().Price is > 0 ? g.First().Price : null);
+
+    private static void ApplyStyles(Product product, IEnumerable<Style> styles, Dictionary<Guid, decimal?> priceMap)
     {
         foreach (var style in styles)
         {
+            priceMap.TryGetValue(style.Id, out var customPrice);
             product.ProductStyles.Add(new ProductStyle
             {
                 ProductId = product.Id,
                 StyleId = style.Id,
                 Style = style,
+                Price = customPrice,
             });
         }
     }
 
-    private async Task ApplyStylesAsync(Product product, List<Guid>? styleIds)
+    private async Task ApplyStylesAsync(Product product, List<Guid>? styleIds, List<StylePriceInputDto>? stylePrices = null)
     {
-        var styles = await ResolveStylesAsync(styleIds);
-        ApplyStyles(product, styles);
+        var priceMap = BuildStylePriceMap(stylePrices);
+        var effectiveIds = (styleIds ?? new List<Guid>())
+            .Concat(priceMap.Keys)
+            .Distinct()
+            .ToList();
+
+        var styles = await ResolveStylesAsync(effectiveIds);
+        ApplyStyles(product, styles, priceMap);
     }
 
     /// <summary>
-    /// Reemplaza el conjunto de estilos del producto: siempre sincroniza, de modo que una
-    /// lista vacía en el request limpia los estilos previamente guardados.
+    /// Reemplaza el conjunto de estilos del producto y sus precios personalizados: siempre sincroniza,
+    /// de modo que una lista vacía en el request limpia los estilos previamente guardados.
     /// </summary>
-    private async Task SyncStylesAsync(Product product, List<Guid>? styleIds)
+    private async Task SyncStylesAsync(Product product, List<Guid>? styleIds, List<StylePriceInputDto>? stylePrices = null)
     {
-        var styles = await ResolveStylesAsync(styleIds);
+        var priceMap = BuildStylePriceMap(stylePrices);
+        var effectiveIds = (styleIds != null && styleIds.Count > 0)
+            ? styleIds
+            : priceMap.Keys.ToList();
+
+        var styles = await ResolveStylesAsync(effectiveIds);
         var incomingIds = styles.Select(s => s.Id).ToHashSet();
 
         var toRemove = product.ProductStyles
@@ -981,15 +1002,25 @@ public class ProductService : IProductService
         foreach (var productStyle in toRemove)
             product.ProductStyles.Remove(productStyle);
 
+        foreach (var existing in product.ProductStyles)
+        {
+            if (priceMap.TryGetValue(existing.StyleId, out var customPrice))
+                existing.Price = customPrice;
+            else if (stylePrices != null)
+                existing.Price = null;
+        }
+
         var currentIds = product.ProductStyles.Select(ps => ps.StyleId).ToHashSet();
 
         foreach (var style in styles.Where(s => !currentIds.Contains(s.Id)))
         {
+            priceMap.TryGetValue(style.Id, out var customPrice);
             product.ProductStyles.Add(new ProductStyle
             {
                 ProductId = product.Id,
                 StyleId = style.Id,
                 Style = style,
+                Price = customPrice,
             });
         }
     }
@@ -997,6 +1028,7 @@ public class ProductService : IProductService
     private static ProductPublicListDto ToPublicListDto(Product p)
     {
         var categories = GetCategorySummaries(p);
+        var primaryStyle = GetPrimaryStyleName(p);
 
         return new ProductPublicListDto(
             p.Id,
@@ -1011,7 +1043,8 @@ public class ProductService : IProductService
             p.Variants.Any(v => v.IsAvailable && v.Stock > 0),
             p.Variants.Select(v => v.Size).Distinct().ToList(),
             p.Variants.Select(v => new ProductPublicColorDto(v.ColorName, v.ColorHex)).DistinctBy(c => c.Name).ToList(),
-            GetPrimaryStyleName(p)
+            primaryStyle,
+            GetPrimaryStylePrice(p, primaryStyle)
         );
     }
 
@@ -1068,7 +1101,8 @@ public class ProductService : IProductService
                 .ToList(),
             materials,
             p.CustomizationModel?.AssignedOptions.Select(a => a.OptionId).Distinct().ToList()
-                ?? new List<Guid>()
+                ?? new List<Guid>(),
+            GetEffectiveStyleDetails(p)
         );
     }
 
@@ -1123,7 +1157,8 @@ public class ProductService : IProductService
             p.CustomizationModelId,
             p.CustomizationModel?.AssignedOptions.Select(a => a.OptionId).Distinct().ToList()
                 ?? new List<Guid>(),
-            GetEffectiveProductStyles(p)
+            GetEffectiveProductStyles(p),
+            GetEffectiveStyleDetails(p)
         );
     }
 
@@ -1203,5 +1238,27 @@ public class ProductService : IProductService
             .OrderBy(v => v.StyleName!.Contains("Infantil", StringComparison.OrdinalIgnoreCase) || v.StyleName.Contains("Niño", StringComparison.OrdinalIgnoreCase) || v.StyleName.Contains("Bebé", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
             .Select(v => v.StyleName)
             .FirstOrDefault();
+    }
+
+    private static List<ProductStyleSummaryDto> GetEffectiveStyleDetails(Product product)
+    {
+        var effectiveNames = GetEffectiveProductStyles(product)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return product.ProductStyles
+            .Where(ps => ps.Style is not null && ps.Style.IsActive && (effectiveNames.Count == 0 || effectiveNames.Contains(ps.Style.Name)))
+            .OrderBy(ps => ps.Style.DisplayOrder)
+            .Select(ps => new ProductStyleSummaryDto(ps.StyleId, ps.Style.Name, ps.Price))
+            .DistinctBy(s => s.StyleId)
+            .ToList();
+    }
+
+    private static decimal? GetPrimaryStylePrice(Product product, string? primaryStyleName)
+    {
+        if (string.IsNullOrWhiteSpace(primaryStyleName)) return null;
+        return product.ProductStyles
+            .Where(ps => ps.Style is not null && ps.Style.IsActive)
+            .FirstOrDefault(ps => string.Equals(ps.Style.Name.Trim(), primaryStyleName.Trim(), StringComparison.OrdinalIgnoreCase))
+            ?.Price;
     }
 }

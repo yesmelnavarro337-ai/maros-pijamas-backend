@@ -7,4 +7,7 @@ public class ProductStyle
 
     public Guid StyleId { get; set; }
     public Style Style { get; set; } = null!;
+
+    /// <summary>Precio personalizado de este estilo para esta pijama. Si es null, se usa el precio por defecto del estilo.</summary>
+    public decimal? Price { get; set; }
 }

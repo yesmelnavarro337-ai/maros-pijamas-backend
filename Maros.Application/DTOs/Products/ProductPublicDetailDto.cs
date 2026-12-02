@@ -28,5 +28,6 @@ public record ProductPublicDetailDto(
     List<string>? Styles = null,
     List<Guid>? StyleIds = null,
     List<string>? Materials = null,
-    List<Guid>? CustomizationOptionIds = null
+    List<Guid>? CustomizationOptionIds = null,
+    List<ProductStyleSummaryDto>? StyleDetails = null
 );

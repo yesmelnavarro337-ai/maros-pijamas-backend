@@ -124,7 +124,25 @@ public static class QuotationPriceCalculator
 
     public static decimal ResolveBasePrice(QuotationItem item, bool isInfantil, string? styleNameOverride = null)
     {
-        var styleName = Normalize(styleNameOverride ?? item.Product?.ProductStyles.FirstOrDefault()?.Style?.Name);
+        var requestedStyle = !string.IsNullOrWhiteSpace(styleNameOverride)
+            ? Normalize(styleNameOverride)
+            : null;
+
+        // 1. Prioridad máxima: precio personalizado del estilo asignado específicamente a esta pijama
+        if (item.Product?.ProductStyles != null && item.Product.ProductStyles.Count > 0)
+        {
+            var matchedStyle = requestedStyle is not null
+                ? item.Product.ProductStyles.FirstOrDefault(ps =>
+                    ps.Style != null && Normalize(ps.Style.Name) == requestedStyle)
+                : item.Product.ProductStyles.FirstOrDefault(ps => ps.Style != null && ps.Style.IsActive);
+
+            if (matchedStyle?.Price is > 0)
+            {
+                return matchedStyle.Price.Value;
+            }
+        }
+
+        var styleName = requestedStyle ?? Normalize(item.Product?.ProductStyles.FirstOrDefault()?.Style?.Name);
         var productName = Normalize(item.Product?.Name);
         var categoryName = Normalize(item.Product?.ProductCategories.FirstOrDefault()?.Category?.Name);
         var combined = $"{styleName} {productName} {categoryName}";

@@ -245,4 +245,34 @@ public class QuotationPriceCalculatorTests
         Assert.Equal(61750m, calc.UnitPrice); // 65.000 - 3.250 = 61.750
         Assert.Equal(61750m, calc.LineTotal);
     }
+
+    [Fact]
+    public void CustomStylePrice_PerProduct_OverridesDefaultStylePrice()
+    {
+        var category = new Category { Name = "Pijamas de mujer" };
+        var style = new Style { Name = "Short - Camisa manga corta (Mujer)", IsActive = true };
+        var product = new Product
+        {
+            Name = "Pijama Especial Satín",
+            BasePrice = 85000m,
+            ProductCategories = new List<ProductCategory> { new() { Category = category } },
+            ProductStyles = new List<ProductStyle> { new() { Style = style, Price = 99000m } }
+        };
+
+        var item = new QuotationItem
+        {
+            Product = product,
+            Size = "XL",
+            Quantity = 1
+        };
+
+        var calc = QuotationPriceCalculator.CalculateItemPrice(item, style.Name, PromoDate);
+
+        Assert.False(calc.IsInfantil);
+        Assert.Equal(99000m, calc.BasePrice);
+        Assert.Equal(4950m, calc.DiscountAmount); // 5% de 99.000
+        Assert.Equal(10000m, calc.SizeSurcharge); // Recargo XL
+        Assert.Equal(104050m, calc.UnitPrice); // (99.000 - 4.950) + 10.000
+        Assert.Equal(104050m, calc.LineTotal);
+    }
 }

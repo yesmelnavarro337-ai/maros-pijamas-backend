@@ -38,5 +38,6 @@ public record ProductCreateDto
     public List<ProductImageCreateDto>? Images { get; set; }
     public List<ProductVariantInputDto> Variants { get; set; } = new();
     public List<Guid> StyleIds { get; set; } = new();
+    public List<StylePriceInputDto>? StylePrices { get; set; }
     public List<Guid> CollectionIds { get; set; } = new();
 }
