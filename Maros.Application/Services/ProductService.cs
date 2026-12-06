@@ -948,23 +948,38 @@ public class ProductService : IProductService
         return styles;
     }
 
-    private static Dictionary<Guid, decimal?> BuildStylePriceMap(List<StylePriceInputDto>? stylePrices) =>
+    private sealed record StylePriceSet(decimal? Price, decimal? PriceHombre, decimal? PriceMujer);
+
+    private static Dictionary<Guid, StylePriceSet> BuildStylePriceMap(List<StylePriceInputDto>? stylePrices) =>
         (stylePrices ?? new List<StylePriceInputDto>())
             .Where(sp => sp.StyleId != Guid.Empty)
             .GroupBy(sp => sp.StyleId)
-            .ToDictionary(g => g.Key, g => g.First().Price is > 0 ? g.First().Price : null);
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                {
+                    var first = g.First();
+                    return new StylePriceSet(
+                        first.Price is > 0 ? first.Price : null,
+                        first.PriceHombre is > 0 ? first.PriceHombre : null,
+                        first.PriceMujer is > 0 ? first.PriceMujer : null
+                    );
+                }
+            );
 
-    private static void ApplyStyles(Product product, IEnumerable<Style> styles, Dictionary<Guid, decimal?> priceMap)
+    private static void ApplyStyles(Product product, IEnumerable<Style> styles, Dictionary<Guid, StylePriceSet> priceMap)
     {
         foreach (var style in styles)
         {
-            priceMap.TryGetValue(style.Id, out var customPrice);
+            priceMap.TryGetValue(style.Id, out var customPrices);
             product.ProductStyles.Add(new ProductStyle
             {
                 ProductId = product.Id,
                 StyleId = style.Id,
                 Style = style,
-                Price = customPrice,
+                Price = customPrices?.Price,
+                PriceHombre = customPrices?.PriceHombre,
+                PriceMujer = customPrices?.PriceMujer,
             });
         }
     }
@@ -1004,23 +1019,33 @@ public class ProductService : IProductService
 
         foreach (var existing in product.ProductStyles)
         {
-            if (priceMap.TryGetValue(existing.StyleId, out var customPrice))
-                existing.Price = customPrice;
+            if (priceMap.TryGetValue(existing.StyleId, out var customPrices))
+            {
+                existing.Price = customPrices.Price;
+                existing.PriceHombre = customPrices.PriceHombre;
+                existing.PriceMujer = customPrices.PriceMujer;
+            }
             else if (stylePrices != null)
+            {
                 existing.Price = null;
+                existing.PriceHombre = null;
+                existing.PriceMujer = null;
+            }
         }
 
         var currentIds = product.ProductStyles.Select(ps => ps.StyleId).ToHashSet();
 
         foreach (var style in styles.Where(s => !currentIds.Contains(s.Id)))
         {
-            priceMap.TryGetValue(style.Id, out var customPrice);
+            priceMap.TryGetValue(style.Id, out var customPrices);
             product.ProductStyles.Add(new ProductStyle
             {
                 ProductId = product.Id,
                 StyleId = style.Id,
                 Style = style,
-                Price = customPrice,
+                Price = customPrices?.Price,
+                PriceHombre = customPrices?.PriceHombre,
+                PriceMujer = customPrices?.PriceMujer,
             });
         }
     }
@@ -1248,7 +1273,7 @@ public class ProductService : IProductService
         return product.ProductStyles
             .Where(ps => ps.Style is not null && ps.Style.IsActive && (effectiveNames.Count == 0 || effectiveNames.Contains(ps.Style.Name)))
             .OrderBy(ps => ps.Style.DisplayOrder)
-            .Select(ps => new ProductStyleSummaryDto(ps.StyleId, ps.Style.Name, ps.Price))
+            .Select(ps => new ProductStyleSummaryDto(ps.StyleId, ps.Style.Name, ps.Price, ps.PriceHombre, ps.PriceMujer))
             .DistinctBy(s => s.StyleId)
             .ToList();
     }
@@ -1256,9 +1281,11 @@ public class ProductService : IProductService
     private static decimal? GetPrimaryStylePrice(Product product, string? primaryStyleName)
     {
         if (string.IsNullOrWhiteSpace(primaryStyleName)) return null;
-        return product.ProductStyles
+        var matched = product.ProductStyles
             .Where(ps => ps.Style is not null && ps.Style.IsActive)
-            .FirstOrDefault(ps => string.Equals(ps.Style.Name.Trim(), primaryStyleName.Trim(), StringComparison.OrdinalIgnoreCase))
-            ?.Price;
+            .FirstOrDefault(ps => string.Equals(ps.Style.Name.Trim(), primaryStyleName.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (matched is null) return null;
+        return matched.Price ?? matched.PriceMujer ?? matched.PriceHombre;
     }
 }

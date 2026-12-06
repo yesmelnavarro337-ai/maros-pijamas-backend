@@ -122,13 +122,15 @@ public static class QuotationPriceCalculator
         return 0m;
     }
 
-    public static decimal ResolveBasePrice(QuotationItem item, bool isInfantil, string? styleNameOverride = null)
+    public static decimal ResolveBasePrice(QuotationItem item, bool isInfantil, string? styleNameOverride = null, string? genderOverride = null)
     {
         var requestedStyle = !string.IsNullOrWhiteSpace(styleNameOverride)
             ? Normalize(styleNameOverride)
             : null;
+        var normalizedGender = Normalize(genderOverride);
 
         // 1. Prioridad máxima: precio personalizado del estilo asignado específicamente a esta pijama
+        //    (diferenciado por Hombre / Mujer si aplica)
         if (item.Product?.ProductStyles != null && item.Product.ProductStyles.Count > 0)
         {
             var matchedStyle = requestedStyle is not null
@@ -136,16 +138,25 @@ public static class QuotationPriceCalculator
                     ps.Style != null && Normalize(ps.Style.Name) == requestedStyle)
                 : item.Product.ProductStyles.FirstOrDefault(ps => ps.Style != null && ps.Style.IsActive);
 
-            if (matchedStyle?.Price is > 0)
+            if (matchedStyle != null)
             {
-                return matchedStyle.Price.Value;
+                if (normalizedGender == "hombre" && matchedStyle.PriceHombre is > 0)
+                    return matchedStyle.PriceHombre.Value;
+                if (normalizedGender == "mujer" && matchedStyle.PriceMujer is > 0)
+                    return matchedStyle.PriceMujer.Value;
+                if (matchedStyle.Price is > 0)
+                    return matchedStyle.Price.Value;
+                if (matchedStyle.PriceMujer is > 0)
+                    return matchedStyle.PriceMujer.Value;
+                if (matchedStyle.PriceHombre is > 0)
+                    return matchedStyle.PriceHombre.Value;
             }
         }
 
         var styleName = requestedStyle ?? Normalize(item.Product?.ProductStyles.FirstOrDefault()?.Style?.Name);
         var productName = Normalize(item.Product?.Name);
         var categoryName = Normalize(item.Product?.ProductCategories.FirstOrDefault()?.Category?.Name);
-        var combined = $"{styleName} {productName} {categoryName}";
+        var combined = $"{styleName} {normalizedGender} {productName} {categoryName}";
 
         if (isInfantil)
         {
@@ -185,10 +196,10 @@ public static class QuotationPriceCalculator
     public static QuotationItemPriceCalculation CalculateItemPrice(QuotationItem item, DateTime? currentDate)
         => CalculateItemPrice(item, null, currentDate);
 
-    public static QuotationItemPriceCalculation CalculateItemPrice(QuotationItem item, string? styleNameOverride = null, DateTime? currentDate = null)
+    public static QuotationItemPriceCalculation CalculateItemPrice(QuotationItem item, string? styleNameOverride = null, DateTime? currentDate = null, string? genderOverride = null)
     {
         var isInfantil = IsInfantilItem(item);
-        var basePrice = ResolveBasePrice(item, isInfantil, styleNameOverride);
+        var basePrice = ResolveBasePrice(item, isInfantil, styleNameOverride, genderOverride);
 
         var hasPromo = IsPromoActive(currentDate);
         var discountAmount = hasPromo ? Math.Round(basePrice * PromoDiscountPercent, 0) : 0m;

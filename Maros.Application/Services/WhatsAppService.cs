@@ -77,7 +77,7 @@ public class WhatsAppService : IWhatsAppService
 
             var chosenStyle = !string.IsNullOrWhiteSpace(requestItem?.StyleName)
                 ? requestItem.StyleName.Trim()
-                : TryExtractStyleFromNotes(quotation.Notes, i)
+                : TryExtractFieldFromNotes(quotation.Notes, i, "Estilo")
                   ?? item.Product?.ProductStyles
                     .Where(ps => ps.Style != null && ps.Style.IsActive)
                     .Where(ps => variantStyleNames.Count == 0 || variantStyleNames.Contains(ps.Style.Name))
@@ -91,7 +91,15 @@ public class WhatsAppService : IWhatsAppService
                     .Select(v => v.StyleName)
                     .FirstOrDefault();
 
-            var calc = QuotationPriceCalculator.CalculateItemPrice(item, chosenStyle);
+            var chosenGender = !string.IsNullOrWhiteSpace(requestItem?.StyleGender)
+                ? requestItem.StyleGender.Trim()
+                : TryExtractFieldFromNotes(quotation.Notes, i, "Género");
+
+            var chosenColor = !string.IsNullOrWhiteSpace(requestItem?.ColorName)
+                ? requestItem.ColorName.Trim()
+                : TryExtractFieldFromNotes(quotation.Notes, i, "Color");
+
+            var calc = QuotationPriceCalculator.CalculateItemPrice(item, chosenStyle, null, chosenGender);
 
             // Si el cliente envió el precio calculado exacto de la interfaz, respetarlo
             var unitPrice = (requestItem?.UnitPrice.HasValue == true && requestItem.UnitPrice.Value > 0)
@@ -107,7 +115,26 @@ public class WhatsAppService : IWhatsAppService
             var details = new List<string>();
 
             if (!string.IsNullOrWhiteSpace(chosenStyle))
-                details.Add($"Estilo: {chosenStyle}");
+            {
+                var styleLabel = chosenStyle;
+                if (!string.IsNullOrWhiteSpace(chosenGender) &&
+                    !chosenStyle.Contains(chosenGender, StringComparison.OrdinalIgnoreCase))
+                {
+                    styleLabel = $"{chosenStyle} ({chosenGender})";
+                }
+                else if (string.IsNullOrWhiteSpace(chosenStyle) && !string.IsNullOrWhiteSpace(chosenGender))
+                {
+                    styleLabel = chosenGender;
+                }
+                details.Add($"Estilo: {styleLabel}");
+            }
+            else if (!string.IsNullOrWhiteSpace(chosenGender))
+            {
+                details.Add($"Para: {chosenGender}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(chosenColor))
+                details.Add($"Color: {chosenColor}");
 
             if (!string.IsNullOrWhiteSpace(item.Size))
                 details.Add($"Talla: {item.Size}");
@@ -126,7 +153,7 @@ public class WhatsAppService : IWhatsAppService
                 sb.Append($" ({string.Join(" · ", details)})");
 
             sb.AppendLine();
-            sb.Append($"  Valor unitario: ${unitPrice:N0} COP | Cantidad: {item.Quantity} unidades | Subtotal: ${lineTotal:N0} COP{calc.BreakdownNote}");
+            sb.Append($"  Valor unitario: ${unitPrice:N0} COP | Cantidad: {item.Quantity} {(item.Quantity == 1 ? "unidad" : "unidades")} | Subtotal: ${lineTotal:N0} COP{calc.BreakdownNote}");
         }
 
         if (totalEstimated > 0)
@@ -135,10 +162,11 @@ public class WhatsAppService : IWhatsAppService
             sb.AppendLine($"VALOR ESTIMADO TOTAL: ${totalEstimated:N0} COP");
         }
 
-        if (!string.IsNullOrWhiteSpace(quotation.Notes))
+        var customerNotes = ExtractCustomerNotes(quotation.Notes);
+        if (!string.IsNullOrWhiteSpace(customerNotes))
         {
             sb.AppendLine();
-            sb.Append($"Notas: {quotation.Notes}");
+            sb.Append($"Notas: {customerNotes}");
         }
 
         return sb.ToString().TrimEnd();
@@ -157,18 +185,19 @@ public class WhatsAppService : IWhatsAppService
         return digits;
     }
 
-    private static string? TryExtractStyleFromNotes(string? notes, int itemIndex)
+    private static string? TryExtractFieldFromNotes(string? notes, int itemIndex, string fieldName)
     {
         if (string.IsNullOrWhiteSpace(notes)) return null;
 
         var targetPrefix = $"[Ítem {itemIndex + 1}]";
         var lines = notes.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        var pattern = $@"{System.Text.RegularExpressions.Regex.Escape(fieldName)}:\s*([^|·\n\r]+)";
 
         foreach (var line in lines)
         {
             if (line.Contains(targetPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                var match = System.Text.RegularExpressions.Regex.Match(line, @"Estilo:\s*([^|·\n\r]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                var match = System.Text.RegularExpressions.Regex.Match(line, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 if (match.Success)
                 {
                     return match.Groups[1].Value.Trim();
@@ -176,12 +205,33 @@ public class WhatsAppService : IWhatsAppService
             }
         }
 
-        var generalMatch = System.Text.RegularExpressions.Regex.Match(notes, @"Estilo:\s*([^|·\n\r]+)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-        if (generalMatch.Success)
+        if (fieldName.Equals("Estilo", StringComparison.OrdinalIgnoreCase))
         {
-            return generalMatch.Groups[1].Value.Trim();
+            var generalMatch = System.Text.RegularExpressions.Regex.Match(notes, pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            if (generalMatch.Success)
+            {
+                return generalMatch.Groups[1].Value.Trim();
+            }
         }
 
         return null;
+    }
+
+    private static string ExtractCustomerNotes(string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(notes)) return string.Empty;
+
+        var lines = notes
+            .Split(new[] { '\r', '\n' }, StringSplitOptions.None)
+            .Where(l =>
+            {
+                var trimmed = l.Trim();
+                if (trimmed.Equals("Detalle de estilos:", StringComparison.OrdinalIgnoreCase)) return false;
+                if (System.Text.RegularExpressions.Regex.IsMatch(trimmed, @"^\[Ítem\s+\d+\]", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
+                    return false;
+                return true;
+            });
+
+        return string.Join("\n", lines).Trim();
     }
 }

@@ -10,5 +10,7 @@ public record QuotationItemInputDto(
     string? EmbroideryText,
     string? StyleName = null,
     decimal? UnitPrice = null,
-    decimal? TotalPrice = null
+    decimal? TotalPrice = null,
+    string? ColorName = null,
+    string? StyleGender = null
 );

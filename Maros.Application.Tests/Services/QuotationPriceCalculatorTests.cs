@@ -275,4 +275,32 @@ public class QuotationPriceCalculatorTests
         Assert.Equal(104050m, calc.UnitPrice); // (99.000 - 4.950) + 10.000
         Assert.Equal(104050m, calc.LineTotal);
     }
+
+    [Fact]
+    public void SharedGenderStyle_ShortCamiseta_AppliesDistinctHombreAndMujerPrices()
+    {
+        var category = new Category { Name = "Parejas" };
+        var style = new Style { Name = "Short - Camiseta (Hombre / Mujer)", IsActive = true };
+        var product = new Product
+        {
+            Name = "Pijama Parejas Algodón",
+            BasePrice = 70000m,
+            ProductCategories = new List<ProductCategory> { new() { Category = category } },
+            ProductStyles = new List<ProductStyle>
+            {
+                new() { Style = style, PriceMujer = 72000m, PriceHombre = 78000m }
+            }
+        };
+
+        var itemMujer = new QuotationItem { Product = product, Size = "M", Quantity = 1 };
+        var itemHombre = new QuotationItem { Product = product, Size = "M", Quantity = 1 };
+
+        var calcMujer = QuotationPriceCalculator.CalculateItemPrice(itemMujer, style.Name, PromoDate, "Mujer");
+        var calcHombre = QuotationPriceCalculator.CalculateItemPrice(itemHombre, style.Name, PromoDate, "Hombre");
+
+        Assert.Equal(72000m, calcMujer.BasePrice);
+        Assert.Equal(68400m, calcMujer.UnitPrice); // 72.000 - 5% (3.600)
+        Assert.Equal(78000m, calcHombre.BasePrice);
+        Assert.Equal(74100m, calcHombre.UnitPrice); // 78.000 - 5% (3.900)
+    }
 }

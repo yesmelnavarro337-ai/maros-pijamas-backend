@@ -80,6 +80,14 @@ public class QuotationService : IQuotationService
             {
                 parts.Add($"Estilo: {it.StyleName.Trim()}");
             }
+            if (!string.IsNullOrWhiteSpace(it.StyleGender))
+            {
+                parts.Add($"Género: {it.StyleGender.Trim()}");
+            }
+            if (!string.IsNullOrWhiteSpace(it.ColorName))
+            {
+                parts.Add($"Color: {it.ColorName.Trim()}");
+            }
             if (it.UnitPrice.HasValue && it.UnitPrice.Value > 0)
             {
                 parts.Add($"Precio unitario: ${it.UnitPrice.Value:N0} COP");

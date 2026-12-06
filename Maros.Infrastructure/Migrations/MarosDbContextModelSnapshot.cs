@@ -746,6 +746,12 @@ namespace Maros.Infrastructure.Migrations
                     b.Property<decimal?>("Price")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<decimal?>("PriceHombre")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("PriceMujer")
+                        .HasColumnType("decimal(18,2)");
+
                     b.HasKey("ProductId", "StyleId");
 
                     b.HasIndex("StyleId");

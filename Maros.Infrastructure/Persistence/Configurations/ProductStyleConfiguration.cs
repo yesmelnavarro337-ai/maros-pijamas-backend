@@ -15,6 +15,12 @@ public class ProductStyleConfiguration : IEntityTypeConfiguration<ProductStyle>
         builder.Property(ps => ps.Price)
             .HasColumnType("decimal(18,2)");
 
+        builder.Property(ps => ps.PriceHombre)
+            .HasColumnType("decimal(18,2)");
+
+        builder.Property(ps => ps.PriceMujer)
+            .HasColumnType("decimal(18,2)");
+
         builder.HasOne(ps => ps.Product)
             .WithMany(p => p.ProductStyles)
             .HasForeignKey(ps => ps.ProductId)
