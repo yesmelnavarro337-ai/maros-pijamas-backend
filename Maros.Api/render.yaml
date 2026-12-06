@@ -45,15 +45,15 @@ services:
       - key: Cors__AllowedOrigins__0
         value: https://marospijamas.vercel.app
       - key: Cors__AllowedOrigins__1
-        value: https://maros-admin2.vercel.app
+        value: https://marosadmin.vercel.app
       - key: Cors__AllowedOrigins__2
         value: http://localhost:3000
       - key: Cors__AllowedOrigins__3
         value: http://localhost:3001
       - key: Invitation__FrontendUrl
-        value: https://maros-admin2.vercel.app
+        value: https://marosadmin.vercel.app
       - key: Invitation__AcceptUrl
-        value: https://maros-admin2.vercel.app/accept-invitation
+        value: https://marosadmin.vercel.app/accept-invitation
       - key: SeedAdmin__Email
         value: marospijamas@gmail.com
       - key: SeedAdmin__Password

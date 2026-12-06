@@ -119,7 +119,7 @@ builder.Services.Configure<InvitationOptions>(builder.Configuration.GetSection(I
 var baseOrigins = new[]
 {
     "https://marospijamas.vercel.app",
-    "https://maros-admin2.vercel.app",
+    "https://marosadmin.vercel.app",
     "http://localhost:3000",
     "http://localhost:3001"
 };
