@@ -140,16 +140,22 @@ public static class QuotationPriceCalculator
 
             if (matchedStyle != null)
             {
-                if (normalizedGender == "hombre" && matchedStyle.PriceHombre is > 0)
-                    return matchedStyle.PriceHombre.Value;
-                if (normalizedGender == "mujer" && matchedStyle.PriceMujer is > 0)
-                    return matchedStyle.PriceMujer.Value;
-                if (matchedStyle.Price is > 0)
-                    return matchedStyle.Price.Value;
-                if (matchedStyle.PriceMujer is > 0)
-                    return matchedStyle.PriceMujer.Value;
-                if (matchedStyle.PriceHombre is > 0)
-                    return matchedStyle.PriceHombre.Value;
+                if (normalizedGender == "hombre")
+                {
+                    if (matchedStyle.PriceHombre is > 0) return matchedStyle.PriceHombre.Value;
+                    if (matchedStyle.Price is > 0) return matchedStyle.Price.Value;
+                }
+                else if (normalizedGender == "mujer")
+                {
+                    if (matchedStyle.PriceMujer is > 0) return matchedStyle.PriceMujer.Value;
+                    if (matchedStyle.Price is > 0) return matchedStyle.Price.Value;
+                }
+                else
+                {
+                    if (matchedStyle.Price is > 0) return matchedStyle.Price.Value;
+                    if (matchedStyle.PriceMujer is > 0) return matchedStyle.PriceMujer.Value;
+                    if (matchedStyle.PriceHombre is > 0) return matchedStyle.PriceHombre.Value;
+                }
             }
         }
 

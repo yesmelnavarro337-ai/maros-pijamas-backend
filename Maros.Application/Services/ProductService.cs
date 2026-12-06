@@ -531,12 +531,15 @@ public class ProductService : IProductService
     {
         if (variants.Count == 0) return;
 
-        // 1) Normaliza los SKUs manuales y detecta duplicados dentro del payload.
-        var manualSkus = new HashSet<string>(StringComparer.Ordinal);
+        // 1) Normaliza los SKUs manuales y detecta duplicados dentro del payload (case-insensitive).
+        var manualSkus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < variants.Count; i++)
         {
             var sku = variants[i].Sku?.Trim();
             if (string.IsNullOrEmpty(sku)) continue;
+
+            if (sku.Length > SkuGenerator.MaxSkuLength)
+                throw new AppException($"El SKU '{sku}' supera el máximo de {SkuGenerator.MaxSkuLength} caracteres.", 400);
 
             if (sku != variants[i].Sku)
                 variants[i] = variants[i] with { Sku = sku };
@@ -548,7 +551,8 @@ public class ProductService : IProductService
         // 2) SKUs manuales ya usados por OTROS productos (una sola consulta IN).
         if (manualSkus.Count > 0)
         {
-            var taken = await _productRepository.GetExistingSkusAsync(manualSkus, excludeProductId);
+            var takenRaw = await _productRepository.GetExistingSkusAsync(manualSkus, excludeProductId);
+            var taken = new HashSet<string>(takenRaw, StringComparer.OrdinalIgnoreCase);
             var conflict = variants.FirstOrDefault(v =>
                 !string.IsNullOrWhiteSpace(v.Sku) && taken.Contains(v.Sku.Trim()));
             if (conflict is not null)

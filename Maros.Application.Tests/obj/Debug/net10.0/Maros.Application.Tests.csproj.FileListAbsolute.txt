@@ -110,3 +110,4 @@ C:\Users\Jhonirys\OneDrive - Universidad Nacional Abierta y a Distancia\Apps\Des
 C:\Users\Jhonirys\OneDrive - Universidad Nacional Abierta y a Distancia\Apps\Desktop\MAROS-PIJAMAS\backend\Maros.Application.Tests\bin\Debug\net10.0\Microsoft.Extensions.Logging.Abstractions.dll
 C:\Users\Jhonirys\OneDrive - Universidad Nacional Abierta y a Distancia\Apps\Desktop\MAROS-PIJAMAS\backend\Maros.Application.Tests\bin\Debug\net10.0\Microsoft.Extensions.Options.dll
 C:\Users\Jhonirys\OneDrive - Universidad Nacional Abierta y a Distancia\Apps\Desktop\MAROS-PIJAMAS\backend\Maros.Application.Tests\bin\Debug\net10.0\Microsoft.Extensions.Primitives.dll
+C:\Users\Jhonirys\OneDrive - Universidad Nacional Abierta y a Distancia\Apps\Desktop\MAROS-PIJAMAS\backend\Maros.Application.Tests\bin\Debug\net10.0\Maros.Application.Tests.runtimeconfig.dev.json

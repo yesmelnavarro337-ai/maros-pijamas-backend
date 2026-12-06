@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("Maros.Application")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3a6bff4c1457b3c35fa597bd25380227f81bcad3")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e3b448b70b4325c379a98a9f8d0993bcb99a7be1")]
 [assembly: System.Reflection.AssemblyProductAttribute("Maros.Application")]
 [assembly: System.Reflection.AssemblyTitleAttribute("Maros.Application")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

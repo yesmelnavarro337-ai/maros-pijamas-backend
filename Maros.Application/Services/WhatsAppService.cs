@@ -91,9 +91,16 @@ public class WhatsAppService : IWhatsAppService
                     .Select(v => v.StyleName)
                     .FirstOrDefault();
 
-            var chosenGender = !string.IsNullOrWhiteSpace(requestItem?.StyleGender)
+            var rawGender = !string.IsNullOrWhiteSpace(requestItem?.StyleGender)
                 ? requestItem.StyleGender.Trim()
                 : TryExtractFieldFromNotes(quotation.Notes, i, "Género");
+            var chosenGender = string.IsNullOrWhiteSpace(rawGender)
+                ? null
+                : rawGender.Equals("hombre", StringComparison.OrdinalIgnoreCase)
+                    ? "Hombre"
+                    : rawGender.Equals("mujer", StringComparison.OrdinalIgnoreCase)
+                        ? "Mujer"
+                        : rawGender;
 
             var chosenColor = !string.IsNullOrWhiteSpace(requestItem?.ColorName)
                 ? requestItem.ColorName.Trim()
@@ -116,21 +123,12 @@ public class WhatsAppService : IWhatsAppService
 
             if (!string.IsNullOrWhiteSpace(chosenStyle))
             {
-                var styleLabel = chosenStyle;
-                if (!string.IsNullOrWhiteSpace(chosenGender) &&
-                    !chosenStyle.Contains(chosenGender, StringComparison.OrdinalIgnoreCase))
-                {
-                    styleLabel = $"{chosenStyle} ({chosenGender})";
-                }
-                else if (string.IsNullOrWhiteSpace(chosenStyle) && !string.IsNullOrWhiteSpace(chosenGender))
-                {
-                    styleLabel = chosenGender;
-                }
-                details.Add($"Estilo: {styleLabel}");
+                details.Add($"Estilo: {chosenStyle}");
             }
-            else if (!string.IsNullOrWhiteSpace(chosenGender))
+
+            if (!string.IsNullOrWhiteSpace(chosenGender))
             {
-                details.Add($"Para: {chosenGender}");
+                details.Add($"Género: {chosenGender}");
             }
 
             if (!string.IsNullOrWhiteSpace(chosenColor))

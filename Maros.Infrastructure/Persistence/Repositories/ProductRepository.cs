@@ -73,16 +73,21 @@ public class ProductRepository : IProductRepository
     /// </summary>
     public async Task<HashSet<string>> GetExistingSkusAsync(IEnumerable<string> skus, Guid? excludeProductId = null)
     {
-        var candidates = skus.ToList();
-        if (candidates.Count == 0) return new HashSet<string>(StringComparer.Ordinal);
+        var candidates = skus
+            .Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim().ToUpperInvariant())
+            .Distinct()
+            .ToList();
+        if (candidates.Count == 0) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         var found = await _context.ProductVariants
-            .Where(v => candidates.Contains(v.Sku)
+            .IgnoreQueryFilters()
+            .Where(v => candidates.Contains(v.Sku.ToUpper())
                         && (!excludeProductId.HasValue || v.ProductId != excludeProductId.Value))
             .Select(v => v.Sku)
             .ToListAsync();
 
-        return new HashSet<string>(found, StringComparer.Ordinal);
+        return new HashSet<string>(found, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -91,13 +96,15 @@ public class ProductRepository : IProductRepository
     /// </summary>
     public async Task<HashSet<string>> GetSkusStartingWithAsync(string prefix, Guid? excludeProductId = null)
     {
+        var normalizedPrefix = prefix.Trim().ToUpperInvariant();
         var found = await _context.ProductVariants
-            .Where(v => v.Sku.StartsWith(prefix)
+            .IgnoreQueryFilters()
+            .Where(v => v.Sku.ToUpper().StartsWith(normalizedPrefix)
                         && (!excludeProductId.HasValue || v.ProductId != excludeProductId.Value))
             .Select(v => v.Sku)
             .ToListAsync();
 
-        return new HashSet<string>(found, StringComparer.Ordinal);
+        return new HashSet<string>(found, StringComparer.OrdinalIgnoreCase);
     }
 
     public void AddImage(ProductImage image) =>

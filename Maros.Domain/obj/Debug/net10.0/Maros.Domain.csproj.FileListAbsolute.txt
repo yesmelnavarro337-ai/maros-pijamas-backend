@@ -16,3 +16,4 @@ C:\Users\Jhonirys\AppData\Local\Temp\opencode\maros-api-buildcheck\Maros.Domain.
 C:\Users\Jhonirys\OneDrive - Universidad Nacional Abierta y a Distancia\Apps\Desktop\MAROS-PIJAMAS\backend\bin\VerifyBuild\Maros.Domain.deps.json
 C:\Users\Jhonirys\OneDrive - Universidad Nacional Abierta y a Distancia\Apps\Desktop\MAROS-PIJAMAS\backend\bin\VerifyBuild\Maros.Domain.dll
 C:\Users\Jhonirys\OneDrive - Universidad Nacional Abierta y a Distancia\Apps\Desktop\MAROS-PIJAMAS\backend\bin\VerifyBuild\Maros.Domain.pdb
+C:\Users\Jhonirys\OneDrive - Universidad Nacional Abierta y a Distancia\Apps\Desktop\MAROS-PIJAMAS\backend\Maros.Domain\obj\Debug\net10.0\Maros.Do.4C6D5D19.Up2Date
