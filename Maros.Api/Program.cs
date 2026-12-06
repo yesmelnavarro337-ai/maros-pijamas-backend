@@ -118,7 +118,7 @@ builder.Services.Configure<InvitationOptions>(builder.Configuration.GetSection(I
 // ─── CORS ──────────────────────────────────────────────────────────
 var baseOrigins = new[]
 {
-    "https://maros-pijamas.vercel.app",
+    "https://marospijamas.vercel.app",
     "https://maros-admin2.vercel.app",
     "http://localhost:3000",
     "http://localhost:3001"

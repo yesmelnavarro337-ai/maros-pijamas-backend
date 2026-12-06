@@ -43,7 +43,7 @@ services:
       # IMPORTANTE: NEXT_PUBLIC_API_URL (Vercel) debe ser https://maros-backend-pjvy.onrender.com SIN /api,
       # porque los frontends ya concatenan /api/public/... y /api/... por su cuenta.
       - key: Cors__AllowedOrigins__0
-        value: https://maros-pijamas.vercel.app
+        value: https://marospijamas.vercel.app
       - key: Cors__AllowedOrigins__1
         value: https://maros-admin2.vercel.app
       - key: Cors__AllowedOrigins__2
